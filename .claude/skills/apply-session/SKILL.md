@@ -54,7 +54,12 @@ the playbook for that final mile.
    with DRY_RUN on. Three outcomes:
    - exit 2: it prints the required questions it can't answer. Bring them to
      the user (with proposed drafts grounded in their real materials when the
-     question is substantive). To ground a draft in project work, start from
+     question is substantive). For behavioral questions ("tell us about a
+     time...", "describe a situation where..."), first hit
+     `GET <PUBLIC_BASE_URL>/stories/match?q=<question>&job=<id>` — it returns
+     the user's pre-approved STAR stories (config/stories/), verbatim; propose
+     the top match as the draft base and never embellish beyond the story text.
+     To ground a draft in project work, start from
      `config/projects/INDEX.md` — a one-paragraph summary of every project
      README with when-to-cite guidance — then open only the 1-2 relevant
      READMEs. Eligibility questions revealing a mismatch

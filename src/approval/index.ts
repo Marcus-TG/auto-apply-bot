@@ -7,7 +7,7 @@
  * /approval/:id/:decision endpoints (see src/server.ts).
  */
 import { config } from "../config/index.js";
-import { approvals, scores, applications, jobs, events } from "../store/repositories.js";
+import { approvals, scores, screens, applications, jobs, events } from "../store/repositories.js";
 import type { JobPosting } from "../types/index.js";
 
 export interface ApprovalCard {
@@ -16,6 +16,8 @@ export interface ApprovalCard {
   score: { overall: number; confidence: number; summary: string };
   matched: string[];
   gaps: string[];
+  /** Employer-side screen of the tailored resume, when the stage ran (advisory). */
+  screen: { overall: number; verdict: string; missingMustHaves: string[]; keywordCoverage: number } | null;
   resumePath: string;
   coverLetterText: string;
   approveUrl: string;
@@ -29,6 +31,7 @@ export interface ApprovalCard {
 export function requestApproval(job: JobPosting, baseUrl: string): ApprovalCard {
   const score = scores.get(job.id);
   const app = applications.get(job.id);
+  const screen = screens.get(job.id);
   if (!score || !app) throw new Error(`Cannot request approval for ${job.id}: missing score/application`);
 
   const expiresAt = new Date(
@@ -44,6 +47,14 @@ export function requestApproval(job: JobPosting, baseUrl: string): ApprovalCard 
     score: { overall: score.overall, confidence: score.confidence, summary: score.summary },
     matched: score.matchedKeywords,
     gaps: score.gapKeywords,
+    screen: screen
+      ? {
+          overall: screen.overall,
+          verdict: screen.verdict,
+          missingMustHaves: screen.missingMustHaves,
+          keywordCoverage: screen.keywordCoverage,
+        }
+      : null,
     resumePath: app.resumePath,
     coverLetterText: app.coverLetterText,
     approveUrl: `${baseUrl}/approval/${id}/approve`,

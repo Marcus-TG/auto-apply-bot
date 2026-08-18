@@ -8,9 +8,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "../config/index.js";
-import { jobs, scores, applications, events } from "../store/repositories.js";
+import { jobs, scores, screens, applications, events } from "../store/repositories.js";
 import { runDiscovery } from "../discovery/index.js";
 import { scoreJob, type CandidateProfile } from "../scoring/index.js";
+import { screenApplication, retailorDirective } from "../scoring/screener.js";
 import { loadVariants, variantSummaries, getVariant } from "../resume/selector.js";
 import { tailorResume } from "../resume/tailor.js";
 import { renderResumePdf, resumeIdentityFromProfile } from "../resume/render.js";
@@ -99,7 +100,34 @@ export async function tailorOneJob(
   try {
     jobs.setStatus(jobId, "tailoring");
     const variant = getVariant(variants, score.recommendedVariant);
-    const rendered = await tailorResume(job, variant, score);
+    let rendered = await tailorResume(job, variant, score);
+
+    // Employer-side screen (advisory). A warn buys ONE re-tailor retry — still
+    // pure bullet-bank selection, just directed at what the screen flagged —
+    // and we keep whichever version screens better. A screen failure never
+    // blocks tailoring; the job simply proceeds unscreened.
+    let screen = null;
+    if (config.thresholds.screener.enabled) {
+      try {
+        screen = await screenApplication(job, rendered, score);
+        if (screen.verdict === "warn") {
+          const directive = retailorDirective(screen);
+          events.log({ jobId, kind: "screen_retailor", data: { directive } });
+          const retailored = await tailorResume(job, variant, score, undefined, directive);
+          const rescreen = await screenApplication(job, retailored, score);
+          if (rescreen.overall >= screen.overall) {
+            rendered = retailored;
+            screen = rescreen;
+          } else {
+            // First version screened better; put its row back as the record.
+            screens.save(screen);
+          }
+        }
+      } catch (err) {
+        events.log({ jobId, kind: "screen_error", data: { error: String(err) } });
+      }
+    }
+
     const { pdfPath, jsonPath } = await renderResumePdf(
       rendered,
       resumeIdentityFromProfile(profile.identity),
@@ -120,9 +148,14 @@ export async function tailorOneJob(
     events.log({ jobId, kind: "tailored", data: { variant: variant.id } });
 
     if (score.lane === "auto") {
-      // Mid-band + auto-apply enabled: skip the human gate, go straight to approved.
-      jobs.setStatus(jobId, "approved");
-      return { jobId, lane: "auto" };
+      if (screen?.verdict === "warn") {
+        // Fail closed: materials the employer-screen flags never auto-submit.
+        events.log({ jobId, kind: "screen_demoted_auto", data: { overall: screen.overall } });
+      } else {
+        // Mid-band + auto-apply enabled: skip the human gate, go straight to approved.
+        jobs.setStatus(jobId, "approved");
+        return { jobId, lane: "auto" };
+      }
     }
     // review lane: create the approval request and notify.
     const card = requestApproval(job, baseUrl);

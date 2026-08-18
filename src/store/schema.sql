@@ -84,6 +84,20 @@ CREATE TABLE IF NOT EXISTS followups (
   updated_at  TEXT NOT NULL
 );
 
+-- Employer-side screen of the tailored resume (advisory; see docs/SCORING.md).
+-- One row per job, overwritten if materials are re-tailored.
+CREATE TABLE IF NOT EXISTS screens (
+  job_id            TEXT PRIMARY KEY REFERENCES jobs(id),
+  overall           REAL NOT NULL,                 -- mean of category scores, computed in code
+  verdict           TEXT NOT NULL,                 -- pass | warn (advisory, never blocks the gate)
+  categories        TEXT NOT NULL,                 -- JSON array
+  missing_must_haves TEXT NOT NULL,                -- JSON array
+  weak_spots        TEXT NOT NULL,                 -- JSON array
+  keyword_coverage  REAL NOT NULL,                 -- 0-1, deterministic check
+  model             TEXT NOT NULL,
+  screened_at       TEXT NOT NULL
+);
+
 -- Hire-odds refinement: a second LLM pass over queued jobs that ranks them by
 -- realistic odds of getting HIRED (fit is necessary, not sufficient).
 CREATE TABLE IF NOT EXISTS refinements (

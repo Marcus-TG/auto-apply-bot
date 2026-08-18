@@ -11,6 +11,8 @@ cp config/sources.example.json config/sources.json   # then set your company boa
 cp config/thresholds.example.json config/thresholds.json  # score floors & rubric weights
 # add your real resume variants under config/resume-variants/*.json
 # add project write-ups under config/projects/*.md (see example-project.md)
+# add STAR stories under config/stories/*.md (see example-story.md) — used verbatim
+#   for behavioral form questions and interview prep, never rewritten
 npm run db:init
 ```
 
@@ -44,6 +46,18 @@ card and waits for your click.
 2. Switch `BROWSER_PROVIDER=kernel-selfhost` and watch a run via the live view.
 3. Set `DRY_RUN=false` for real submission on ATS-direct sources you trust.
 4. Only then consider raising `MAX_SUBMISSIONS_PER_DAY` or enabling `autoApplyEnabled`.
+
+## Follow-up cadence (outbound)
+
+The reply sweep tracks what companies say; the cadence tracker
+(`src/followups/cadence.ts`) computes when YOUR next outbound move is due:
+thank-you note 1 day after an `interview` signal, a nudge when a `screening`
+thread goes quiet 3 days, and at most 2 nudges on a silent application before
+the row goes cold (most ATS submits have no human to chase). It is draft-nothing
+and send-nothing: the Sent tab shows a "follow-up due" pill with a **Sent it**
+button you click after actually sending something (honor system — that restarts
+the clock). `GET /followups/cadence` returns the board as JSON; point the n8n
+digest at it to include due follow-ups in Discord.
 
 ## Common operations
 

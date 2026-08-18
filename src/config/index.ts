@@ -61,6 +61,18 @@ const ThresholdsSchema = z.object({
     .default([]),
   /** Hours to wait for a human decision before the run times out to "hold". */
   approvalTimeoutHours: z.number().positive(),
+  /**
+   * Employer-side screen of the tailored resume (advisory — annotates the card,
+   * drives one re-tailor retry, demotes auto→review; never blocks the gate).
+   * Defaulted so existing thresholds.json files keep working unchanged.
+   */
+  screener: z
+    .object({
+      enabled: z.boolean(),
+      /** Below this screen score the materials are flagged as `warn`. */
+      floor: z.number().min(0).max(100),
+    })
+    .default({ enabled: true, floor: 60 }),
 });
 
 // ---- config/sources.json ----

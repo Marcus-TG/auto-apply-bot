@@ -12,7 +12,7 @@ import { resolve } from "node:path";
 import express from "express";
 import { config } from "./config/index.js";
 import { initSchema } from "./store/db.js";
-import { jobs, scores, refinements, applications, approvals, submissions, events, followups } from "./store/repositories.js";
+import { jobs, scores, screens, refinements, applications, approvals, submissions, events, followups } from "./store/repositories.js";
 import { loadVariants, getVariant } from "./resume/selector.js";
 import { tailorResume } from "./resume/tailor.js";
 import { renderResumePdf, resumeIdentityFromProfile } from "./resume/render.js";
@@ -29,8 +29,11 @@ import {
   runPipeline,
 } from "./orchestrator/pipeline.js";
 import { resolveApproval, sweepExpiredApprovals } from "./approval/index.js";
+import { screenApplication } from "./scoring/screener.js";
 import { laneFor } from "./scoring/lanes.js";
 import { buildSweepQuery, processSweep, type SweepMessage } from "./followups/sweep.js";
+import { cadenceBoard, cadenceFor, logFollowupSent } from "./followups/cadence.js";
+import { matchStories } from "./stories/bank.js";
 
 initSchema();
 const app = express();
@@ -121,6 +124,29 @@ app.get("/review/:jobId", (req, res) => {
     .map((d) => `<tr><td>${esc(d.name)}</td><td><b>${d.score}</b></td><td>${esc(d.rationale)}</td></tr>`)
     .join("");
 
+  // Employer-side screen (advisory): how the tailored page reads from the
+  // hiring side. A warn is a "look closer before approving" flag, not a block.
+  const screen = screens.get(jobId);
+  const screenCard = screen
+    ? `<div class="card"><h2>Employer screen ${
+        screen.verdict === "warn" ? "⚠️ warn" : "✓ pass"
+      } — ${screen.overall}/100</h2>
+      <table>${screen.categories
+        .map((c) => `<tr><td>${esc(c.name)}</td><td><b>${c.score}</b></td><td>${esc(c.evidence)}</td></tr>`)
+        .join("")}</table>
+      <p><b>Matched keywords on the page:</b> ${Math.round(screen.keywordCoverage * 100)}%</p>
+      ${
+        screen.missingMustHaves.length
+          ? `<p><b>Stated requirements with no supporting line:</b> ${screen.missingMustHaves
+              .map((m) => `<span class="tag">${esc(m)}</span>`)
+              .join("")}</p>`
+          : ""
+      }
+      ${screen.weakSpots.length ? `<p class="muted">${esc(screen.weakSpots.join(" · "))}</p>` : ""}
+      <p class="muted">Advisory only: how a skeptical screener reads this page against the posting. It never blocks your decision.</p>
+    </div>`
+    : "";
+
   res.send(`<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(job.title)} @ ${esc(job.company)}</title>
@@ -151,6 +177,7 @@ app.get("/review/:jobId", (req, res) => {
     <p><b>Strengths:</b> ${score.matchedKeywords.map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</p>
     <p><b>Gaps:</b> ${score.gapKeywords.map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</p>
   </div>
+  ${screenCard}
   <div class="card"><h2>Cover letter</h2>
     <form method="POST" action="${baseUrl()}/review/${jobId}/letter">
       <textarea name="text" rows="16">${esc(application.coverLetterText)}</textarea>
@@ -276,6 +303,7 @@ app.get("/queue", (req, res) => {
     job: jobs.get(s.job_id),
     score: scores.get(s.job_id),
     followup: followups.get(s.job_id),
+    cadence: cadenceFor(s.job_id, s.submitted_at),
   }));
   const counts = { queue: queueRows.length, approved: approvedRows.length, sent: sentRows.length };
 
@@ -310,16 +338,29 @@ app.get("/queue", (req, res) => {
     };
     const active = sentRows.filter((r) => (r.followup?.status ?? "applied") !== "rejected");
     const dead = sentRows.filter((r) => (r.followup?.status ?? "applied") === "rejected");
-    const row = ({ sub, job, followup }: (typeof sentRows)[number]) => {
+    // Cadence nudge pill: your next outbound move, when one is due. "Sent it"
+    // logs the follow-up (honor system) and restarts that row's clock.
+    const CADENCE_PILL: Record<string, string> = { urgent: "low", due: "info", cold: "wait" };
+    const row = ({ sub, job, followup, cadence }: (typeof sentRows)[number]) => {
       const status = followup?.status ?? "applied";
       const options = FOLLOWUP_STATUSES.map(
         (s) => `<option value="${s}"${status === s ? " selected" : ""}>${s.replace("_", " ")}</option>`,
       ).join("");
+      const nudge =
+        cadence && CADENCE_PILL[cadence.state]
+          ? ` <span class="pill ${CADENCE_PILL[cadence.state]}" title="${esc(cadence.action ?? "2 nudges sent or stale; consider closing")}">${
+              cadence.state === "cold" ? "cold" : `follow-up ${cadence.state}`
+            }</span>${
+              cadence.state === "cold"
+                ? ""
+                : ` <a class="btn go" href="${baseUrl()}/followup-sent/${sub.job_id}" title="I sent it — restart the clock">Sent it</a>`
+            }`
+          : "";
       return `<tr${status === "rejected" ? ' class="dead"' : ""}>
         <td>${esc(sub.submitted_at.slice(0, 10))}</td>
         <td>${esc(job?.company ?? "?")}</td>
         <td><a href="${esc(job?.url ?? "#")}">${esc(job?.title?.trim() ?? sub.job_id)}</a></td>
-        <td><span class="pill ${PILL_CLASS[status] ?? "wait"}">${esc(status.replace("_", " "))}</span></td>
+        <td><span class="pill ${PILL_CLASS[status] ?? "wait"}">${esc(status.replace("_", " "))}</span>${nudge}</td>
         <td><a href="${baseUrl()}/review/${sub.job_id}">materials</a></td>
         <td><form method="POST" action="${baseUrl()}/followup/${sub.job_id}" class="inline">
           <select name="status">${options}</select>
@@ -437,6 +478,21 @@ app.get("/queue", (req, res) => {
 </main></body></html>`);
 });
 
+// The user actually sent a follow-up (email/LinkedIn/whatever) — log it so the
+// cadence clock restarts. Honor system: the bot never sends follow-ups itself.
+app.get("/followup-sent/:jobId", (req, res) => {
+  if (!submissions.has(req.params.jobId)) {
+    res.status(400).send("not a submitted job");
+    return;
+  }
+  logFollowupSent(req.params.jobId);
+  res.redirect(`${baseUrl()}/queue?tab=sent`);
+});
+
+// Outbound-cadence board as JSON — the n8n digest appends `actionable` rows so
+// due follow-ups surface in Discord alongside the inbound reply summary.
+app.get("/followups/cadence", requireSecret, (_req, res) => res.json(cadenceBoard()));
+
 // Update post-submission pipeline status from the Sent tab.
 app.post("/followup/:jobId", (req, res) => {
   const { status, note } = req.body as { status?: string; note?: string };
@@ -523,6 +579,34 @@ app.post("/reply-sweep", requireSecret, async (req, res) => {
     return;
   }
   res.json(await processSweep(messages));
+});
+
+// STAR story matcher: bespoke behavioral questions ("tell us about a time...")
+// get the best pre-approved stories from config/stories/, verbatim. Used by the
+// apply-session skill and for interview prep; zero-LLM, selection only.
+app.get("/stories/match", (req, res) => {
+  const question = String(req.query.q ?? "").trim();
+  if (!question) {
+    res.status(400).json({ error: "q (the question) is required" });
+    return;
+  }
+  const jobId = String(req.query.job ?? "");
+  const job = jobId ? jobs.get(jobId) : undefined;
+  const matches = matchStories(question, {
+    context: job ? `${job.title} ${job.description.slice(0, 2000)}` : undefined,
+    top: Math.min(Number(req.query.top) || 3, 10),
+  });
+  res.json({
+    question,
+    matches: matches.map((m) => ({
+      id: m.story.id,
+      title: m.story.title,
+      tags: m.story.tags,
+      source: m.story.source,
+      score: m.score,
+      answer: m.answer,
+    })),
+  });
 });
 
 // Applications ledger: every submitted application, newest first.
@@ -624,6 +708,13 @@ app.post("/review/:jobId/resume/revise", async (req, res) => {
     );
     applications.save({ ...application, resumePath: pdfPath, resumeJsonPath: jsonPath });
     events.log({ jobId, kind: "resume_revised", data: { instruction } });
+    // Refresh the employer screen so its card never describes a stale version.
+    // Best-effort: a screen failure must not fail the human's edit.
+    if (config.thresholds.screener.enabled) {
+      await screenApplication(job, rendered, score).catch((err) =>
+        events.log({ jobId, kind: "screen_error", data: { error: String(err) } }),
+      );
+    }
     backToReview(res, jobId);
   } catch (err) {
     res.status(500).send(`Re-tailor failed: ${esc(String(err).slice(0, 300))}. <a href="${baseUrl()}/review/${jobId}">back</a>`);

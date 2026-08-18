@@ -76,7 +76,7 @@ export const jobs = {
     ).map((r) => r.url);
   },
 
-  /** Lightweight identity rows for the cross-source dupe index. */
+  /** Lightweight identity rows for the cross-source dupe index + repost signal. */
   identities(): {
     id: string;
     source: string;
@@ -84,9 +84,10 @@ export const jobs = {
     title: string;
     location: string | null;
     status: JobStatus;
+    discovered_at: string;
   }[] {
     return db()
-      .prepare(`SELECT id, source, company, title, location, status FROM jobs`)
+      .prepare(`SELECT id, source, company, title, location, status, discovered_at FROM jobs`)
       .all() as {
       id: string;
       source: string;
@@ -94,6 +95,7 @@ export const jobs = {
       title: string;
       location: string | null;
       status: JobStatus;
+      discovered_at: string;
     }[];
   },
 
@@ -218,6 +220,59 @@ export const refinements = {
       reason: r.reason as string,
       model: r.model as string,
       refinedAt: r.refined_at as string,
+    };
+  },
+};
+
+// ---------- screens (employer-side resume check, advisory) ----------
+export interface Screen {
+  jobId: string;
+  overall: number;
+  verdict: "pass" | "warn";
+  categories: { name: string; score: number; evidence: string }[];
+  missingMustHaves: string[];
+  weakSpots: string[];
+  keywordCoverage: number;
+  model: string;
+  screenedAt: string;
+}
+
+export const screens = {
+  save(s: Screen): void {
+    db()
+      .prepare(
+        `INSERT OR REPLACE INTO screens
+          (job_id, overall, verdict, categories, missing_must_haves, weak_spots,
+           keyword_coverage, model, screened_at)
+         VALUES (@jobId,@overall,@verdict,@categories,@missing,@weak,@coverage,@model,@screenedAt)`,
+      )
+      .run({
+        jobId: s.jobId,
+        overall: s.overall,
+        verdict: s.verdict,
+        categories: JSON.stringify(s.categories),
+        missing: JSON.stringify(s.missingMustHaves),
+        weak: JSON.stringify(s.weakSpots),
+        coverage: s.keywordCoverage,
+        model: s.model,
+        screenedAt: s.screenedAt,
+      });
+  },
+  get(jobId: string): Screen | undefined {
+    const r = db().prepare(`SELECT * FROM screens WHERE job_id=?`).get(jobId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!r) return undefined;
+    return {
+      jobId: r.job_id as string,
+      overall: r.overall as number,
+      verdict: r.verdict as Screen["verdict"],
+      categories: JSON.parse(r.categories as string),
+      missingMustHaves: JSON.parse(r.missing_must_haves as string),
+      weakSpots: JSON.parse(r.weak_spots as string),
+      keywordCoverage: r.keyword_coverage as number,
+      model: r.model as string,
+      screenedAt: r.screened_at as string,
     };
   },
 };

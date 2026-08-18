@@ -11,5 +11,6 @@
     "culture_logistics": 0.15
   },
   "approvalTimeoutHours": 48,
-  "lanes": []
+  "lanes": [],
+  "screener": { "enabled": true, "floor": 60 }
 }

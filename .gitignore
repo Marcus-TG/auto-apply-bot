@@ -24,3 +24,5 @@ artifacts/
 config/thresholds.json
 config/projects/*
 !config/projects/example-project.md
+config/stories/*
+!config/stories/example-story.md
