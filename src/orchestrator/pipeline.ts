@@ -20,6 +20,7 @@ import { requestApproval } from "../approval/index.js";
 import { notifyN8n } from "../approval/notify.js";
 import { submitApplication, buildApplicantFields } from "../apply/index.js";
 import { refineQueuedJobs } from "../scoring/refine.js";
+import { researchQueuedComp } from "../comp/research.js";
 import { scrubQueue } from "./scrub.js";
 import type { TailoredApplication } from "../types/index.js";
 
@@ -175,9 +176,13 @@ export async function scrub() {
   return scrubQueue();
 }
 
-/** Stage 2c: hire-odds refinement over the review queue (see scoring/refine.ts). */
+/** Stage 2c: comp research, then hire-odds refinement over the review queue
+ *  (comp first so the odds pass sees comp-vs-floor; see comp/research.ts). */
 export async function refine() {
-  return refineQueuedJobs(loadProfile());
+  const profile = loadProfile();
+  const comp = await researchQueuedComp(profile);
+  const odds = await refineQueuedJobs(profile);
+  return { ...odds, comp };
 }
 
 /** Stage 3: tailor materials for scored jobs that are in an apply/review lane. */

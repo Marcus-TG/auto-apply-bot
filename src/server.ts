@@ -12,7 +12,7 @@ import { resolve } from "node:path";
 import express from "express";
 import { config } from "./config/index.js";
 import { initSchema } from "./store/db.js";
-import { jobs, scores, screens, refinements, applications, approvals, submissions, events, followups } from "./store/repositories.js";
+import { jobs, scores, screens, refinements, compResearch, applications, approvals, submissions, events, followups } from "./store/repositories.js";
 import { loadVariants, getVariant } from "./resume/selector.js";
 import { tailorResume } from "./resume/tailor.js";
 import { renderResumePdf, resumeIdentityFromProfile } from "./resume/render.js";
@@ -34,6 +34,7 @@ import { laneFor } from "./scoring/lanes.js";
 import { buildSweepQuery, processSweep, type SweepMessage } from "./followups/sweep.js";
 import { cadenceBoard, cadenceFor, logFollowupSent } from "./followups/cadence.js";
 import { matchStories } from "./stories/bank.js";
+import { researchJobComp } from "./comp/research.js";
 
 initSchema();
 const app = express();
@@ -126,6 +127,23 @@ app.get("/review/:jobId", (req, res) => {
 
   // Employer-side screen (advisory): how the tailored page reads from the
   // hiring side. A warn is a "look closer before approving" flag, not a block.
+  // Comp evidence + the salary-expectations answer to give on this job's form.
+  const comp = compResearch.get(jobId);
+  const VS_LABEL: Record<string, string> = {
+    above: "above your floor", straddles: "straddles your floor", below: "BELOW your floor",
+    no_floor: "no floor set in profile", unknown: "not comparable to your floor",
+  };
+  const compCard = comp
+    ? `<div class="card"><h2>Compensation ${
+        comp.rangeLow != null
+          ? `${comp.rangeLow.toLocaleString("en-CA")}${comp.rangeHigh !== comp.rangeLow ? `–${comp.rangeHigh!.toLocaleString("en-CA")}` : ""} ${esc(comp.currency)}/yr`
+          : "unknown"
+      } <span class="pill ${comp.vsFloor === "below" ? "low" : comp.vsFloor === "straddles" ? "wait" : "info"}">${esc(comp.reliability)}</span></h2>
+      <p>${esc(comp.basis)}${comp.rangeLow != null ? ` · ${esc(VS_LABEL[comp.vsFloor] ?? comp.vsFloor)}` : ""}</p>
+      <p><b>If the form asks for salary expectations:</b> ${esc(comp.expectationAnswer)}</p>
+      <p class="muted">Deterministic: posting text or Adzuna market mean, never a model guess. Your call on the form; this is the evidence.</p>
+    </div>`
+    : "";
   const screen = screens.get(jobId);
   const screenCard = screen
     ? `<div class="card"><h2>Employer screen ${
@@ -177,6 +195,7 @@ app.get("/review/:jobId", (req, res) => {
     <p><b>Strengths:</b> ${score.matchedKeywords.map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</p>
     <p><b>Gaps:</b> ${score.gapKeywords.map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</p>
   </div>
+  ${compCard}
   ${screenCard}
   <div class="card"><h2>Cover letter</h2>
     <form method="POST" action="${baseUrl()}/review/${jobId}/letter">
@@ -579,6 +598,25 @@ app.post("/reply-sweep", requireSecret, async (req, res) => {
     return;
   }
   res.json(await processSweep(messages));
+});
+
+// Comp evidence for one job as JSON (apply-session reads it for the
+// salary-expectations question). Researches on demand if the cron hasn't yet.
+app.get("/comp/:jobId", async (req, res) => {
+  const job = jobs.get(req.params.jobId);
+  if (!job) {
+    res.status(404).json({ error: "unknown job" });
+    return;
+  }
+  let comp = compResearch.get(job.id);
+  if (!comp) {
+    const profile = JSON.parse(readFileSync(resolve(process.cwd(), "config/profile.json"), "utf8"));
+    comp = await researchJobComp(job, {
+      minSalary: Number(profile.preferences?.minSalary ?? 0),
+      currency: profile.preferences?.salaryCurrency ?? "CAD",
+    });
+  }
+  res.json(comp);
 });
 
 // STAR story matcher: bespoke behavioral questions ("tell us about a time...")

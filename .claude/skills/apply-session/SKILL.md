@@ -59,6 +59,10 @@ the playbook for that final mile.
      `GET <PUBLIC_BASE_URL>/stories/match?q=<question>&job=<id>` — it returns
      the user's pre-approved STAR stories (config/stories/), verbatim; propose
      the top match as the draft base and never embellish beyond the story text.
+     For salary-expectation questions, hit `GET <PUBLIC_BASE_URL>/comp/<id>`:
+     `expectationAnswer` is the evidence-backed number (posted range or Adzuna
+     market band; "Open to discussion" when there's no evidence) and `basis`
+     says where it came from. Propose it; the user decides.
      To ground a draft in project work, start from
      `config/projects/INDEX.md` — a one-paragraph summary of every project
      README with when-to-cite guidance — then open only the 1-2 relevant

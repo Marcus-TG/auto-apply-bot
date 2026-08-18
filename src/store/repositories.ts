@@ -277,6 +277,67 @@ export const screens = {
   },
 };
 
+// ---------- comp research (deterministic per-job compensation evidence) ----------
+export interface CompResearch {
+  jobId: string;
+  stated: { min: number | null; max: number | null; currency: string; period: "year" | "hour" } | null;
+  market: { mean: number; count: number; query: { what: string; where: string | null } } | null;
+  reliability: "stated" | "market" | "thin" | "unknown";
+  /** Annualized band (hourly × 2080). */
+  rangeLow: number | null;
+  rangeHigh: number | null;
+  currency: string;
+  vsFloor: "above" | "straddles" | "below" | "no_floor" | "unknown";
+  /** The salary-expectations answer to give on a form for this job. */
+  expectationAnswer: string;
+  basis: string;
+  researchedAt: string;
+}
+
+export const compResearch = {
+  save(c: CompResearch): void {
+    db()
+      .prepare(
+        `INSERT OR REPLACE INTO comp_research
+          (job_id, stated, market, reliability, range_low, range_high, currency,
+           vs_floor, expectation_answer, basis, researched_at)
+         VALUES (@jobId,@stated,@market,@reliability,@low,@high,@currency,@vsFloor,@answer,@basis,@researchedAt)`,
+      )
+      .run({
+        jobId: c.jobId,
+        stated: c.stated ? JSON.stringify(c.stated) : null,
+        market: c.market ? JSON.stringify(c.market) : null,
+        reliability: c.reliability,
+        low: c.rangeLow,
+        high: c.rangeHigh,
+        currency: c.currency,
+        vsFloor: c.vsFloor,
+        answer: c.expectationAnswer,
+        basis: c.basis,
+        researchedAt: c.researchedAt,
+      });
+  },
+  get(jobId: string): CompResearch | undefined {
+    const r = db().prepare(`SELECT * FROM comp_research WHERE job_id=?`).get(jobId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!r) return undefined;
+    return {
+      jobId: r.job_id as string,
+      stated: r.stated ? JSON.parse(r.stated as string) : null,
+      market: r.market ? JSON.parse(r.market as string) : null,
+      reliability: r.reliability as CompResearch["reliability"],
+      rangeLow: (r.range_low as number) ?? null,
+      rangeHigh: (r.range_high as number) ?? null,
+      currency: r.currency as string,
+      vsFloor: r.vs_floor as CompResearch["vsFloor"],
+      expectationAnswer: r.expectation_answer as string,
+      basis: r.basis as string,
+      researchedAt: r.researched_at as string,
+    };
+  },
+};
+
 // ---------- applications ----------
 export const applications = {
   save(app: TailoredApplication): void {

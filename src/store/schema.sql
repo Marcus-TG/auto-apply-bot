@@ -98,6 +98,23 @@ CREATE TABLE IF NOT EXISTS screens (
   screened_at       TEXT NOT NULL
 );
 
+-- Per-job compensation research: stated comp (parsed or extracted from prose)
+-- or an Adzuna market estimate, compared to the candidate's floor, plus the
+-- salary-expectations answer to give on forms. Deterministic; see docs/SCORING.md.
+CREATE TABLE IF NOT EXISTS comp_research (
+  job_id             TEXT PRIMARY KEY REFERENCES jobs(id),
+  stated             TEXT,                          -- JSON StatedComp | null
+  market             TEXT,                          -- JSON MarketEstimate | null
+  reliability        TEXT NOT NULL,                 -- stated | market | thin | unknown
+  range_low          REAL,                          -- annualized
+  range_high         REAL,
+  currency           TEXT NOT NULL,
+  vs_floor           TEXT NOT NULL,                 -- above | straddles | below | no_floor | unknown
+  expectation_answer TEXT NOT NULL,                 -- what to say when a form asks
+  basis              TEXT NOT NULL,                 -- one line of provenance
+  researched_at      TEXT NOT NULL
+);
+
 -- Hire-odds refinement: a second LLM pass over queued jobs that ranks them by
 -- realistic odds of getting HIRED (fit is necessary, not sufficient).
 CREATE TABLE IF NOT EXISTS refinements (

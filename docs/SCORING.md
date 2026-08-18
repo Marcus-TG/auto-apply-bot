@@ -68,6 +68,29 @@ It never blocks the human gate, and a screener error just logs `screen_error`
 and lets the job proceed unscreened. Config: `screener.enabled` /
 `screener.floor` in `config/thresholds.json` (defaults `true` / `60`).
 
+## Compensation research (deterministic, per queued job)
+
+`src/comp/research.ts`. The "salary expectations" form question is a silent
+screen-out when answered too high and an anchor when too low, so every queued
+job gets evidence before the apply session:
+
+1. **stated** — comp the adapter parsed, or a range/amount extracted from the
+   posting prose (pay-transparency rules mean many Ontario/BC postings state it
+   in the body; the regex is plausibility-gated so years, headcounts and budget
+   figures don't match).
+2. **market** — Adzuna's search endpoint returns a mean salary + posting count
+   for (title, city); a ±12% band around it. `thin` when under 10 postings.
+3. **unknown** — no evidence; the form answer stays "Open to discussion".
+
+Output per job: annualized range, reliability tier, comparison to your
+`preferences.minSalary` floor (`above` / `straddles` / `below` / `no_floor`),
+and `expectationAnswer` — the number to state on a form (upper-middle of a
+posted range; the band for a market estimate). Shown on the review page and
+approval card, `GET /comp/:jobId` for the apply session, and passed to the
+odds pass so below-floor roles rank down. Runs inside `/run/refine` before the
+odds pass; no LLM anywhere in it. Not done on purpose: scraping
+Glassdoor/Levels.fyi/Blind (bot-walled and thin for small Canadian employers).
+
 ## Refinement pass (hire-odds)
 
 `src/scoring/refine.ts` re-ranks the review queue by realistic odds of getting

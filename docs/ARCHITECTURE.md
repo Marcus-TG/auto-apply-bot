@@ -36,6 +36,7 @@ nodes, while still getting n8n's scheduling and approval-wait for free.
 | `coverletter/` | Grounded, voice-matched generation with a self-critique pass. |
 | `apply/` | `BrowserProvider` abstraction + ATS fillers + CAPTCHA handoff + rate limit. |
 | `approval/` | Review request/resolve state; n8n handles delivery. |
+| `comp/` | Per-job comp evidence: stated (parsed/prose) or Adzuna market band vs your floor; the salary-expectations answer. |
 | `followups/` | Inbound reply sweep (classify company email) + outbound cadence (when your next move is due). |
 | `stories/` | STAR story bank: pre-approved narratives, zero-LLM tag matching for behavioral questions. |
 | `store/` | SQLite schema + repositories (the only place with SQL). |

@@ -11,7 +11,7 @@
 import { z } from "zod";
 import { config } from "../config/index.js";
 import { callStructured } from "../llm/client.js";
-import { jobs, scores, refinements, events, type Refinement } from "../store/repositories.js";
+import { jobs, scores, refinements, compResearch, events, type Refinement } from "../store/repositories.js";
 import { crossSourceKey } from "../normalize/dedupe.js";
 import { bucketOf, trackRecordBlock } from "./track-record.js";
 import type { JobPosting } from "../types/index.js";
@@ -47,7 +47,10 @@ Weigh, in rough order of importance:
 5. Freshness. Postings older than ~45 days likely have deep pipelines or are stale. A role this
    pipeline has SEEN POSTED BEFORE (the repost signal) is often evergreen or a ghost posting kept
    open to collect resumes — treat its real odds as lower than the posting date suggests.
-6. Observed outcomes. When given a track record of applications already sent, use it to rank
+6. Compensation vs floor. When the comp line says the role pays BELOW the candidate's floor,
+   that is a hard practical obstacle: cap odds accordingly and name it in edge. "straddles"
+   is a mild penalty; "no floor set" or unknown is neutral.
+7. Observed outcomes. When given a track record of applications already sent, use it to rank
    postings RELATIVE to each other: categories that keep getting screened out within days
    should fall BELOW comparable postings from categories that don't. It is evidence about
    target selection, not proof that everything is hopeless — a uniformly low spread is a
@@ -83,6 +86,14 @@ export function repostCount(
   return (index.get(crossSourceKey(job)) ?? []).filter((d) => Date.parse(d) < cutoff).length;
 }
 
+function compLine(jobId: string): string {
+  const c = compResearch.get(jobId);
+  if (!c || c.rangeLow == null) return "unknown";
+  const band = c.rangeLow === c.rangeHigh ? `${c.rangeLow}` : `${c.rangeLow}–${c.rangeHigh}`;
+  const vs = { above: "above floor", straddles: "straddles floor", below: "BELOW floor", no_floor: "no floor set", unknown: "floor comparison unknown" }[c.vsFloor];
+  return `${band} ${c.currency}/yr (${c.reliability}; ${vs})`;
+}
+
 export async function refineJob(
   job: JobPosting & { status?: string },
   profile: unknown,
@@ -113,6 +124,7 @@ Outcome bucket for this posting: ${bucketOf(job)}
 Location: ${job.location ?? "n/a"} (${job.remote})
 Posting age: ${ageDays === null ? "unknown" : `${ageDays} days`}
 Repost signal: ${reposts === 0 ? "first sighting of this role" : `seen ${reposts} earlier posting(s) of this same role (evergreen/ghost risk)`}
+Compensation: ${compLine(job.id)}
 Fit score: ${score ? `${score.overall}/100 — ${score.summary}` : "n/a"}
 Matched keywords: ${score?.matchedKeywords.join(", ") || "n/a"}
 Gap keywords: ${score?.gapKeywords.join(", ") || "n/a"}
