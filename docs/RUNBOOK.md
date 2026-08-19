@@ -65,6 +65,10 @@ digest at it to include due follow-ups in Discord.
 - **Re-tailor one job:** set its `status` back to `scored` and run `tailor`.
 - **Finish a `needs_human` job:** open its apply URL (or live-view URL from the event
   log) and complete it manually.
+- **A closed job is still on the board:** `POST /run/scrub` (also every 6h). Only
+  definitive closure signals scrub it; check its `events` for `posting_closed` /
+  `posting_stale`, or `Skip` it from the queue tab. To un-park a stale row, set
+  its status back to `scored`.
 - **Clear a stuck approval:** `POST /run/sweep` times out anything past expiry.
 
 ## Health

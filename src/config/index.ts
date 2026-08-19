@@ -62,6 +62,12 @@ const ThresholdsSchema = z.object({
   /** Hours to wait for a human decision before the run times out to "hold". */
   approvalTimeoutHours: z.number().positive(),
   /**
+   * Scrub age backstop: an unverifiable posting older than this (posted_at,
+   * else discovered_at) that is still only `scored` is parked as stale.
+   * 0 disables. See orchestrator/scrub.ts.
+   */
+  staleAfterDays: z.number().min(0).default(45),
+  /**
    * Employer-side screen of the tailored resume (advisory — annotates the card,
    * drives one re-tailor retry, demotes auto→review; never blocks the gate).
    * Defaulted so existing thresholds.json files keep working unchanged.

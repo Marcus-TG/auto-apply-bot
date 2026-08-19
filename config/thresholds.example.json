@@ -12,5 +12,6 @@
   },
   "approvalTimeoutHours": 48,
   "lanes": [],
+  "staleAfterDays": 45,
   "screener": { "enabled": true, "floor": 60 }
 }

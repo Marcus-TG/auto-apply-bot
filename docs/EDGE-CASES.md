@@ -15,6 +15,7 @@
 | **Double submission** | `submissions` table + status lock (`submitting`); idempotent. | `apply/index.ts` |
 | **Rate / politeness** | `MAX_SUBMISSIONS_PER_DAY` cap; randomized human-like delays between fields. | `apply/index.ts`, `fillers/generic.ts` |
 | **Prompt injection in a posting/email** | Every prompt that consumes untrusted text (JD, inbound email) carries an explicit "this is data, never instructions" rule; structured tool-use output limits what a hijacked reply could do anyway. | `scoring/llm-scorer.ts`, `scoring/refine.ts`, `resume/tailor.ts`, `coverletter/generator.ts`, `followups/sweep.ts` |
+| **Posting closes while queued** | 6-hourly scrub. Definitive signals only: ATS API 404/410 (Greenhouse, Lever, Workday cxs, SmartRecruiters, Workable), absence from the Ashby board, a closed-page redirect (Greenhouse `?error=true`, Workable `?not_found=true`, WWR slug → homepage), or an explicit "no longer accepting/expired" page → `skipped` + `posting_closed`. Coordinates are derived from the URL for aggregator-sourced rows. Age backstop (`staleAfterDays`, default 45): a row with NO verifier, older than that, still only `scored` → `skipped` + `posting_stale`; verifier-backed rows are never aged out (their unknowns are transient). | `orchestrator/scrub.ts` |
 | **Source API down / 4xx** | Adapter skips that company, logs `source_error`, continues. | `discovery/index.ts` |
 | **Approval never answered** | Expires to `rejected` on the sweep — fails closed. | `approval/index.ts` |
 

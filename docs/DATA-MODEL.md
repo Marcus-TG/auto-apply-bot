@@ -24,6 +24,17 @@ move to Postgres. Schema in `src/store/schema.sql`.
   trail, and the raw material for a future learning loop.
 - **submissions** — one row per real submission; powers idempotency (never submit
   twice) and the daily rate limit.
+- **followups** — post-submission pipeline status per submitted job
+  (`applied|no_response|screening|interview|offer|rejected`), moved by the reply
+  sweep or by hand. Outbound cadence is computed from this plus `followup_sent`
+  events, not stored.
+- **refinements** — hire-odds pass per queued job: `odds`, `edge`, `degree_gated`,
+  `competition`.
+- **screens** — employer-side screen of the tailored resume: `overall`, `verdict`
+  (`pass|warn`), category JSON, `missing_must_haves`, `keyword_coverage`. Advisory.
+- **comp_research** — comp evidence per queued job: `stated` / `market` JSON,
+  `reliability`, annualized `range_low/high`, `vs_floor`, and the
+  `expectation_answer` to give on a form.
 
 ## Artifacts on disk
 
