@@ -75,10 +75,12 @@ const ThresholdsSchema = z.object({
   screener: z
     .object({
       enabled: z.boolean(),
-      /** Below this screen score the materials are flagged as `warn`. */
+      /** Below this screen score the materials are flagged as `warn`. Calibrated
+       *  for the generation model (Sonnet scores a decent page ~45-60 and an
+       *  off-lane page 10-35); a local model's template ~62 would need ~60. */
       floor: z.number().min(0).max(100),
     })
-    .default({ enabled: true, floor: 60 }),
+    .default({ enabled: true, floor: 40 }),
 });
 
 // ---- config/sources.json ----

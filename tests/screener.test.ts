@@ -48,9 +48,15 @@ test("resumePageText flattens what a screener actually reads", () => {
         bullets: ["Shipped the intake pipeline."],
       },
     ],
-    education: [],
+    education: [{ school: "CompTIA", credential: "Security+", year: "2026" }],
   });
-  for (const expected of ["Automation builder.", "n8n, TypeScript", "Ops Specialist Acme", "Shipped the intake pipeline."]) {
+  for (const expected of [
+    "Automation builder.",
+    "n8n, TypeScript",
+    "Ops Specialist Acme",
+    "Shipped the intake pipeline.",
+    "Security+, CompTIA (2026)",
+  ]) {
     assert.ok(text.includes(expected), `missing: ${expected}`);
   }
 });

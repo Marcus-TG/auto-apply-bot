@@ -51,7 +51,9 @@ tailor picks bullets, the renderer trims to one page, and nothing else checked
 whether the surviving page actually makes the case.
 
 Three categories (`requirements_coverage`, `evidence_strength`,
-`tailoring_focus`), scored on the cheap model with cited evidence; the overall
+`tailoring_focus`), scored on the **generation** model with cited evidence (on a
+small local model the screen collapses to one template score for every page and
+stops discriminating, which defeats the point of a second opinion); the overall
 (mean) and the pass/warn verdict are computed **in code**, plus a fully
 deterministic `keywordCoverage` check (what fraction of the fit score's
 matched keywords actually surface on the rendered page).
@@ -59,14 +61,23 @@ matched keywords actually surface on the rendered page).
 What a `warn` does — and everything it does is fail-safe:
 
 - Buys **one** re-tailor retry, directed at what the screen flagged. Still pure
-  bullet-bank selection; the screen's advice can only change which approved
-  bullets are shown, never add claims. The better-screening version wins.
+  selection from approved content: the tailor's only levers are which approved
+  bullets show per role and in what order, which entries from the variant's
+  fixed skills pool appear on the skills line and in what order, omitting a
+  concurrent side role whose pool adds nothing (never an employer-held role,
+  never below two roles), and the one-line summary. Role order stays reverse
+  chronological. The screener's prompt lists exactly those levers so its notes
+  are actionable; it can never add claims. The better-screening version wins.
 - Annotates the approval card and the `/review` page so the human looks closer.
 - Demotes an `auto`-lane job to `review` (a flagged resume never auto-submits).
 
 It never blocks the human gate, and a screener error just logs `screen_error`
 and lets the job proceed unscreened. Config: `screener.enabled` /
-`screener.floor` in `config/thresholds.json` (defaults `true` / `60`).
+`screener.floor` in `config/thresholds.json` (defaults `true` / `40`). The floor
+is calibrated for the generation model, which scores a page that supports the
+core asks 55-80, a partial fit 40-55 and an off-lane page 10-35; it is a
+useful leak detector for fit-scorer false positives (a sales or Ruby posting
+that cleared the fit floor screens at 8-30).
 
 ## Compensation research (deterministic, per queued job)
 
