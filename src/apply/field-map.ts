@@ -156,7 +156,17 @@ export function answerFor(label: string, fields: ApplicantFields): string | null
   // accommodation-request textareas ("describe any disability-related needs").
   if (/protected veteran|veteran status/.test(l)) return fields.eeo.veteranStatus ?? null;
   if (/disability status|have a disability/.test(l)) return fields.eeo.disabilityStatus ?? null;
-  if (/notice period/.test(l)) return fields.answers.noticePeriod ?? null;
+  if (/notice period|start date|date available|when can you start/.test(l)) {
+    return fields.answers.noticePeriod ?? null;
+  }
+  // Start-date phrasings are handled above, so a bare "availability" here is
+  // asking about schedule/hours, not a date.
+  if (/hours per week|weekly hours|how many hours|\bavailability\b|available to work/.test(l)) {
+    return fields.answers.hoursAvailable ?? null;
+  }
+  if (/are you (currently )?a student|student status|currently enrolled/.test(l)) {
+    return fields.answers.currentlyStudent ?? null;
+  }
   if (/how did you hear/.test(l)) return fields.answers.howDidYouHear ?? null;
   if (/salary|compensation expectation/.test(l)) return fields.answers.desiredSalary ?? null;
   // Anything genuinely open-ended ("why do you want to work here") → human/cover letter.

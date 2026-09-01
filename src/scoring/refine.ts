@@ -28,10 +28,14 @@ const SYSTEM = `You estimate a specific candidate's realistic odds of being HIRE
 that already passed a fit screen. Fit is necessary but not sufficient — rank by conversion odds.
 
 Weigh, in rough order of importance:
-1. Hard gates. A degree/certification requirement stated as mandatory with no "or equivalent
-   experience" language is a major penalty for this candidate (self-taught, no degree, strong
-   shipped-work portfolio). Set degreeGated=true ONLY for such hard requirements; "preferred"
-   or "or equivalent" language is not a gate. Same logic for clearances, licenses, must-be-located-in.
+1. Hard gates. A COMPLETED degree/certification requirement stated as mandatory with no "or
+   equivalent experience" language is a major penalty for this candidate (no completed degree,
+   currently enrolled in a relevant college diploma program, strong shipped-work portfolio).
+   A requirement satisfied by current enrollment ("working toward a diploma/degree", student
+   roles) is NOT a gate — enrollment is an argument in the candidate's favor there. Set
+   degreeGated=true ONLY for hard completed-credential requirements; "preferred" or "or
+   equivalent" language is not a gate. Same logic for clearances, licenses, must-be-located-in,
+   and rigid full-time schedules when the profile caps weekly hours.
 2. Proof match. Odds rise sharply when the candidate's concrete shipped work (workflow automation,
    n8n orchestration, self-hosted LLM/AI systems, browser automation, marketing operations for his
    own companies) is direct evidence for the role's core duty — a portfolio can win those arguments.

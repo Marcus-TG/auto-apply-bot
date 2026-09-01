@@ -15,6 +15,11 @@ export interface CandidateProfile {
     mustHaveKeywords: string[];
     excludeKeywords: string[];
     excludeCompanies: string[];
+    /** When true, postings that clearly state full-time (and never offer a
+     *  part-time/flexible option) are hard-rejected. Unstated schedules pass
+     *  through to the LLM, which sees the hours cap in the profile. */
+    partTimeOnly?: boolean;
+    maxHoursPerWeek?: number;
   };
   workAuthorization: { authorizedIn: string[]; requiresSponsorship: boolean };
   [k: string]: unknown;
@@ -32,6 +37,17 @@ export function prefilter(job: JobPosting, profile: CandidateProfile): string | 
   }
   for (const kw of p.mustHaveKeywords) {
     if (!hay.includes(kw.toLowerCase())) return `missing must-have keyword: ${kw}`;
+  }
+
+  // Employment type: a part-time-only candidate can't take a role that states
+  // full-time hours with no part-time/flexible option. Postings that say
+  // nothing about schedule pass through — the LLM sees the hours cap.
+  if (p.partTimeOnly) {
+    const partTimeOk =
+      /part[- ]?time|\bcasual\b|per[- ]diem|flexible (hours|schedule|scheduling)|\b\d{1,2}\s*(?:-|–|to)\s*\d{1,2}\s*hours?\s*(?:\/|per |a )week/.test(hay);
+    const fullTime =
+      /full[- ]?time|\b(?:3[5-9]|4[04])(?:\.\d)?\s*hours?\s*(?:\/|per |a )week/.test(hay);
+    if (fullTime && !partTimeOk) return "stated full-time role; candidate is part-time only";
   }
 
   // Location eligibility: reject postings whose stated location clearly names

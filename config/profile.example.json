@@ -23,7 +23,9 @@
     "seniority": ["senior", "lead", "staff"],
     "mustHaveKeywords": [],
     "excludeKeywords": ["unpaid", "commission-only"],
-    "excludeCompanies": []
+    "excludeCompanies": [],
+    "partTimeOnly": false,
+    "note": "Optional: set partTimeOnly true to hard-reject postings that state full-time hours with no part-time/flexible option, and add maxHoursPerWeek (e.g. 20) so the LLM scorer weighs schedule fit. Add commonAnswers.hoursAvailable and commonAnswers.currentlyStudent to answer availability questions on forms."
   },
   "workAuthorization": {
     "authorizedIn": ["Canada"],
