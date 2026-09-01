@@ -95,6 +95,9 @@ const SourceEntry = z.object({
   displayNames: z.record(z.string()).optional(),
   /** Country descriptors to narrow results to, for boards that support it (workday). */
   countries: z.array(z.string()).optional(),
+  /** Extra query-string params sent with every request, for sources that
+   *  support them (adzuna: part_time=1, contract=1, …). */
+  extraParams: z.record(z.string()).optional(),
   notes: z.string().optional(),
 });
 const SourcesSchema = z.object({ sources: z.array(SourceEntry) });

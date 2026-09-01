@@ -46,6 +46,7 @@ export const adzunaAdapter: SourceAdapter = {
         results_per_page: "50",
       });
       if (where) params.set("where", where);
+      for (const [k, v] of Object.entries(cfg.extraParams ?? {})) params.set(k, v);
       const res = await fetch(
         `https://api.adzuna.com/v1/api/jobs/${adzunaCountry}/search/1?${params}`,
       );

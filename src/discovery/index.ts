@@ -35,6 +35,8 @@ export interface SourceEntryConfig {
   displayNames?: Record<string, string>;
   /** Country descriptors to narrow results to, for boards that support it (workday). */
   countries?: string[];
+  /** Extra query-string params sent with every request (adzuna: part_time=1, …). */
+  extraParams?: Record<string, string>;
   notes?: string;
 }
 
