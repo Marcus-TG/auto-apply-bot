@@ -30,6 +30,7 @@ interface WkDetail {
   requirements?: string;
   benefits?: string;
   workplace?: string; // "remote" | "hybrid" | "on_site"
+  employment_type?: string; // "Full-time" | "Part-time" | …
 }
 
 export const workableAdapter: SourceAdapter = {
@@ -50,6 +51,7 @@ export const workableAdapter: SourceAdapter = {
 
         let description = "";
         let workplace: string | undefined;
+        let employmentType: string | undefined;
         try {
           const dres = await fetch(
             `https://apply.workable.com/api/v2/accounts/${encodeURIComponent(account)}/jobs/${j.shortcode}`,
@@ -61,6 +63,7 @@ export const workableAdapter: SourceAdapter = {
               [d.description, d.requirements, d.benefits].filter(Boolean).join(" "),
             );
             workplace = d.workplace;
+            employmentType = d.employment_type;
           }
         } catch {
           // Detail fetch failure shouldn't drop the posting — keep the list data.
@@ -86,7 +89,7 @@ export const workableAdapter: SourceAdapter = {
           compensation: null,
           postedAt: j.published_on ?? null,
           discoveredAt: new Date().toISOString(),
-          raw: { workableShortcode: j.shortcode, account, department: j.department },
+          raw: { workableShortcode: j.shortcode, account, department: j.department, employmentType },
         };
         return posting;
       });

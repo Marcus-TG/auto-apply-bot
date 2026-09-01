@@ -43,7 +43,7 @@ export const leverAdapter: SourceAdapter = {
           compensation: null,
           postedAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
           discoveredAt: new Date().toISOString(),
-          raw: { leverId: p.id, team: p.categories?.team },
+          raw: { leverId: p.id, team: p.categories?.team, employmentType: p.categories?.commitment },
         });
       }
     }

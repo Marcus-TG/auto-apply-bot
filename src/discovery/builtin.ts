@@ -31,6 +31,7 @@ interface LdNode {
   description?: string;
   datePosted?: string;
   jobLocationType?: string;
+  employmentType?: string | string[]; // schema.org: "FULL_TIME" | "PART_TIME" | …
   hiringOrganization?: { name?: string };
   jobLocation?: LdPlace | LdPlace[];
   baseSalary?: {
@@ -180,6 +181,9 @@ export const builtinAdapter: SourceAdapter = {
           query: meta.query,
           easyApply,
           howToApply,
+          employmentType: Array.isArray(ld?.employmentType)
+            ? ld.employmentType.join(",")
+            : ld?.employmentType,
         },
       };
       return posting;

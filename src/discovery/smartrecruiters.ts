@@ -30,6 +30,7 @@ interface SrListItem {
 interface SrDetail {
   postingUrl?: string;
   applyUrl?: string;
+  typeOfEmployment?: { id?: string; label?: string }; // label: "Full-time" | "Part-time" | …
   jobAd?: { sections?: Record<string, { title?: string; text?: string }> };
 }
 
@@ -54,6 +55,7 @@ export const smartrecruitersAdapter: SourceAdapter = {
         let description = "";
         let url = `https://jobs.smartrecruiters.com/${encodeURIComponent(id)}/${j.id}`;
         let applyUrl: string | null = url;
+        let employmentType: string | undefined;
         try {
           const dres = await fetch(
             `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(id)}/postings/${j.id}`,
@@ -67,6 +69,7 @@ export const smartrecruitersAdapter: SourceAdapter = {
             );
             url = d.postingUrl ?? url;
             applyUrl = d.applyUrl ?? url;
+            employmentType = d.typeOfEmployment?.label;
           }
         } catch {
           // Detail fetch failure shouldn't drop the posting — keep the list data.
@@ -93,7 +96,7 @@ export const smartrecruitersAdapter: SourceAdapter = {
           compensation: null,
           postedAt: j.releasedDate ?? null,
           discoveredAt: new Date().toISOString(),
-          raw: { smartrecruitersId: j.id, companyIdentifier: id },
+          raw: { smartrecruitersId: j.id, companyIdentifier: id, employmentType },
         };
         return posting;
       });

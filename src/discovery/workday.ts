@@ -42,6 +42,7 @@ interface WdDetail {
     jobDescription?: string;
     startDate?: string;
     externalUrl?: string;
+    timeType?: string; // "Full time" | "Part time"
   };
 }
 
@@ -137,6 +138,7 @@ export const workdayAdapter: SourceAdapter = {
       const postings = await mapLimit(fresh, 5, async (p) => {
         let description = "";
         let postedAt: string | null = null;
+        let timeType: string | undefined;
         let url = `${siteBase}${p.externalPath}`;
         try {
           const dres = await fetch(`${apiBase}${p.externalPath}`, {
@@ -146,6 +148,7 @@ export const workdayAdapter: SourceAdapter = {
             const d = (await dres.json()) as WdDetail;
             description = stripHtml(d.jobPostingInfo?.jobDescription ?? "");
             postedAt = d.jobPostingInfo?.startDate ?? null;
+            timeType = d.jobPostingInfo?.timeType;
             url = d.jobPostingInfo?.externalUrl ?? url;
           }
         } catch {
@@ -164,7 +167,7 @@ export const workdayAdapter: SourceAdapter = {
           compensation: null,
           postedAt,
           discoveredAt: new Date().toISOString(),
-          raw: { tenant, wd, site, externalPath: p.externalPath },
+          raw: { tenant, wd, site, externalPath: p.externalPath, employmentType: timeType },
         };
         return posting;
       });

@@ -23,6 +23,7 @@ interface AdzunaJob {
   salary_min?: number;
   salary_max?: number;
   created?: string;
+  contract_time?: string; // "full_time" | "part_time"
 }
 
 const CURRENCY_BY_COUNTRY: Record<string, string> = {
@@ -78,7 +79,7 @@ export const adzunaAdapter: SourceAdapter = {
               : null,
           postedAt: j.created ?? null,
           discoveredAt: new Date().toISOString(),
-          raw: { adzunaId: j.id, query },
+          raw: { adzunaId: j.id, query, employmentType: j.contract_time },
         });
       }
     }

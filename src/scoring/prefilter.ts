@@ -45,6 +45,15 @@ export function prefilter(job: JobPosting, profile: CandidateProfile): string | 
   if (p.partTimeOnly) {
     const partTimeOk =
       /part[- ]?time|\bcasual\b|per[- ]diem|flexible (hours|schedule|scheduling)|\b\d{1,2}\s*(?:-|–|to)\s*\d{1,2}\s*hours?\s*(?:\/|per |a )week/.test(hay);
+    // Structured employment type from the source API (Ashby employmentType,
+    // Lever commitment, Workday timeType, Remotive job_type, …) is authoritative:
+    // many ATS postings never say "full-time" in prose.
+    const structured = String(job.raw?.employmentType ?? job.raw?.jobType ?? "")
+      .toLowerCase()
+      .replace(/[^a-z]/g, "");
+    if (structured.includes("fulltime") && !partTimeOk) {
+      return "source metadata says full-time; candidate is part-time only";
+    }
     const fullTime =
       /full[- ]?time|\b(?:3[5-9]|4[04])(?:\.\d)?\s*hours?\s*(?:\/|per |a )week/.test(hay);
     if (fullTime && !partTimeOk) return "stated full-time role; candidate is part-time only";

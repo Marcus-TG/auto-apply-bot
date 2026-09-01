@@ -59,6 +59,35 @@ test("partTimeOnly passes part-time, flexible, and unstated schedules", () => {
   assert.equal(prefilter(job(), p), null); // says nothing about schedule
 });
 
+test("partTimeOnly uses structured employment type when the text is silent", () => {
+  const p = profile({ partTimeOnly: true });
+  assert.match(
+    prefilter(job({ raw: { employmentType: "FullTime" } }), p) ?? "",
+    /source metadata says full-time/,
+  );
+  assert.match(
+    prefilter(job({ raw: { employmentType: "Full time" } }), p) ?? "", // Workday timeType
+    /source metadata says full-time/,
+  );
+  assert.match(
+    prefilter(job({ raw: { jobType: "full_time" } }), p) ?? "", // Remotive job_type
+    /source metadata says full-time/,
+  );
+  assert.equal(prefilter(job({ raw: { employmentType: "PartTime" } }), p), null);
+  assert.equal(prefilter(job({ raw: { employmentType: "Contract" } }), p), null);
+  // Text offering a part-time option overrides the metadata.
+  assert.equal(
+    prefilter(
+      job({
+        raw: { employmentType: "FullTime" },
+        description: "Full-time or part-time, flexible scheduling available.",
+      }),
+      p,
+    ),
+    null,
+  );
+});
+
 test("full-time roles pass when partTimeOnly is off", () => {
   assert.equal(prefilter(job({ description: "Full-time permanent position." }), profile()), null);
 });

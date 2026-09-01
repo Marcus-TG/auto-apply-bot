@@ -17,6 +17,7 @@ interface AshbyJob {
   jobUrl: string;
   applyUrl?: string;
   publishedAt?: string;
+  employmentType?: string; // "FullTime" | "PartTime" | "Contract" | "Intern" | "Temporary"
   compensation?: { compensationTierSummary?: string };
 }
 
@@ -73,7 +74,7 @@ export const ashbyAdapter: SourceAdapter = {
           compensation: parseComp(j.compensation?.compensationTierSummary),
           postedAt: j.publishedAt ?? null,
           discoveredAt: new Date().toISOString(),
-          raw: { ashbyId: j.id },
+          raw: { ashbyId: j.id, employmentType: j.employmentType },
         });
       }
     }
