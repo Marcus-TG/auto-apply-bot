@@ -162,6 +162,35 @@ export function hasVerifier(job: Pick<JobPosting, "ats" | "url" | "applyUrl" | "
   return Object.values(atsCoordinates(job)).every(Boolean) && Object.keys(atsCoordinates(job)).length > 0;
 }
 
+/** Fallback for tenants whose detail GET 403s: exact-title search, then look
+ *  for the posting's externalPath among the (relevance-ranked) top results. */
+async function workdaySearchVerdict(
+  tenant: string,
+  wd: string,
+  site: string,
+  externalPath: string,
+  title: string,
+): Promise<Verdict> {
+  try {
+    const res = await fetch(
+      `https://${tenant}.${wd}.myworkdayjobs.com/wday/cxs/${tenant}/${site}/jobs`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ searchText: title, limit: 20, offset: 0 }), // cxs caps limit at 20
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!res.ok) return "unknown";
+    const data = (await res.json()) as { jobPostings?: { externalPath?: string }[] };
+    return (data.jobPostings ?? []).some((p) => p.externalPath === externalPath)
+      ? "open"
+      : "closed";
+  } catch {
+    return "unknown";
+  }
+}
+
 async function checkJob(job: JobPosting, ashbyBoards: BoardCache): Promise<Verdict> {
   const raw = job.raw as Record<string, string | undefined>;
   const coords = atsCoordinates(job);
@@ -203,11 +232,18 @@ async function checkJob(job: JobPosting, ashbyBoards: BoardCache): Promise<Verdi
         if (m) [, tenant, wd, site, externalPath] = m;
       }
       if (!tenant || !wd || !site || !externalPath) break;
-      return verdictFromApi(
-        await fetchStatus(
-          `https://${tenant}.${wd}.myworkdayjobs.com/wday/cxs/${tenant}/${site}${externalPath}`,
-        ),
+      const detail = await fetchStatus(
+        `https://${tenant}.${wd}.myworkdayjobs.com/wday/cxs/${tenant}/${site}${externalPath}`,
       );
+      // Some tenants (TD, verified 2026-09-02) answer 403 — not 404 — for a
+      // CLOSED posting's detail GET, and 403 is also what bot-blocking looks
+      // like, so disambiguate through the POST search API (which those tenants
+      // leave open): search responding without the posting's path → closed;
+      // search failing → prove nothing.
+      if (detail?.status === 403) {
+        return workdaySearchVerdict(tenant, wd, site, externalPath, job.title);
+      }
+      return verdictFromApi(detail);
     }
     case "smartrecruiters": {
       if (!raw.companyIdentifier || !raw.smartrecruitersId) break;
