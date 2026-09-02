@@ -86,6 +86,123 @@ export async function fillBambooHR(
     await page.waitForTimeout(2000);
   }
 
+  // Labeled Fabric text fields with no name attribute (e.g. "Date Available"):
+  // resolve the input through the label's `for` and answer via the field map
+  // (per-job answers.json custom matches win there).
+  for (const lab of await page.locator("label[for]").all()) {
+    const text = ((await lab.innerText().catch(() => "")) ?? "").trim();
+    if (!text) continue;
+    const forId = await lab.getAttribute("for");
+    if (!forId) continue;
+    // MUI/Fabric text inputs often omit the type attribute entirely.
+    const inp = page
+      .locator(`input[id="${forId.replace(/"/g, '\\"')}"]:is([type="text"], :not([type]))`)
+      .first();
+    if (!(await inp.count())) continue;
+    if (((await inp.getAttribute("name")) ?? "") !== "") continue; // named fields are handled above
+    if (((await inp.inputValue().catch(() => "")) ?? "") !== "") continue;
+    const answer = answerFor(text, fields);
+    if (answer) {
+      await inp.fill(answer).catch(() => unresolved.push(text));
+      await humanPause();
+    } else if (/\*\s*$/.test(text)) {
+      unresolved.push(text.replace(/\*\s*$/, "").trim());
+    }
+  }
+
+  // Unnamed text inputs whose label has no `for` (e.g. "What is your expected
+  // hourly rate"): derive the question from the enclosing form-field container.
+  // The honeypot ("Please leave this field blank") maps to no answer and its
+  // label carries no required star, so it stays untouched.
+  for (const inp of await page
+    .locator(':is(input[type="text"], input:not([type])):is(:not([name]), [name=""])')
+    .all()) {
+    if (((await inp.inputValue().catch(() => "")) ?? "") !== "") continue;
+    const text = ((await inp.evaluate((n) =>
+      n.closest('fieldset, [class*="FormField"], [class*="uestion"]')?.querySelector("legend, label")?.textContent ?? "",
+    )) as string).trim();
+    if (!text) continue;
+    const answer = answerFor(text.replace(/\*\s*$/, "").trim(), fields);
+    if (answer) {
+      await inp.fill(answer).catch(() => unresolved.push(text.slice(0, 120)));
+      await humanPause();
+    } else if (/\*\s*$/.test(text)) {
+      unresolved.push(text.replace(/\*\s*$/, "").trim().slice(0, 120));
+    }
+  }
+
+  // Custom screening questions (customQuestionAnswers.*): radio groups carry
+  // the option text in `value`; text inputs/textareas take answers verbatim.
+  // An unanswered REQUIRED question goes to unresolved so the run pauses for
+  // the human instead of reporting a clean fill it didn't make.
+  const groups = new Map<string, { label: string; kind: "radio" | "text" }>();
+  for (const el of await page
+    .locator('input[name^="customQuestionAnswers."], textarea[name^="customQuestionAnswers."]')
+    .all()) {
+    const name = (await el.getAttribute("name")) ?? "";
+    if (!name || groups.has(name)) continue;
+    const label = ((await el.evaluate((n) => {
+      const i = n as HTMLInputElement;
+      return (
+        (i.id && document.querySelector(`label[for="${i.id}"]`)?.textContent) ||
+        n.closest('fieldset, [class*="FormField"], [class*="uestion"]')?.querySelector('legend, label, [class*="abel"]')?.textContent ||
+        ""
+      );
+    })) as string).trim();
+    const type = (await el.getAttribute("type")) ?? "text";
+    groups.set(name, { label, kind: type === "radio" || type === "checkbox" ? "radio" : "text" });
+  }
+  for (const [name, g] of groups) {
+    const required = /\*\s*$/.test(g.label);
+    const cleanLabel = g.label.replace(/\*\s*$/, "").trim();
+    const answer = answerFor(cleanLabel, fields);
+    if (!answer) {
+      if (required) unresolved.push(cleanLabel.slice(0, 120));
+      continue;
+    }
+    if (g.kind === "text") {
+      await page
+        .locator(`input[name="${name}"], textarea[name="${name}"]`)
+        .first()
+        .fill(answer)
+        .catch(() => unresolved.push(cleanLabel.slice(0, 120)));
+      await humanPause();
+      continue;
+    }
+    // Yes/No groups carry the display text in `value`; multiple-choice groups
+    // carry an opaque id there and the text in an associated label. Match on
+    // whichever reads like the answer, then check that specific input.
+    const options = page.locator(`input[name="${name}"]`);
+    const pairs = (await options.evaluateAll((els) =>
+      els.map((e, i) => {
+        const inp = e as HTMLInputElement;
+        const labelText =
+          (inp.id && document.querySelector(`label[for="${inp.id}"]`)?.textContent) ||
+          inp.closest("label")?.textContent ||
+          inp.parentElement?.textContent ||
+          "";
+        return { i, value: inp.value, label: labelText.trim() };
+      }),
+    )) as { i: number; value: string; label: string }[];
+    const byText = new Map<string, number>();
+    for (const p of pairs) {
+      if (p.label && !byText.has(p.label)) byText.set(p.label, p.i);
+      if (p.value && !byText.has(p.value)) byText.set(p.value, p.i);
+    }
+    const hit = findOption([...byText.keys()], answer);
+    if (hit == null) {
+      unresolved.push(`${cleanLabel.slice(0, 100)} (no option matching "${answer}")`);
+      continue;
+    }
+    const ok = await options
+      .nth(byText.get(hit)!)
+      .check({ force: true, timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!ok) unresolved.push(cleanLabel.slice(0, 120));
+    await humanPause();
+  }
+
   return { ready: unresolved.length === 0, unresolved };
 }
 
