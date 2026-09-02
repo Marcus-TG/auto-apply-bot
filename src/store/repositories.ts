@@ -229,6 +229,9 @@ export interface Screen {
   jobId: string;
   overall: number;
   verdict: "pass" | "warn";
+  /** Null only on rows written before variant versioning existed. */
+  variantId: string | null;
+  variantVersion: number | null;
   categories: { name: string; score: number; evidence: string }[];
   missingMustHaves: string[];
   weakSpots: string[];
@@ -242,14 +245,17 @@ export const screens = {
     db()
       .prepare(
         `INSERT OR REPLACE INTO screens
-          (job_id, overall, verdict, categories, missing_must_haves, weak_spots,
-           keyword_coverage, model, screened_at)
-         VALUES (@jobId,@overall,@verdict,@categories,@missing,@weak,@coverage,@model,@screenedAt)`,
+          (job_id, overall, verdict, variant_id, variant_version, categories,
+           missing_must_haves, weak_spots, keyword_coverage, model, screened_at)
+         VALUES (@jobId,@overall,@verdict,@variantId,@variantVersion,@categories,
+                 @missing,@weak,@coverage,@model,@screenedAt)`,
       )
       .run({
         jobId: s.jobId,
         overall: s.overall,
         verdict: s.verdict,
+        variantId: s.variantId,
+        variantVersion: s.variantVersion,
         categories: JSON.stringify(s.categories),
         missing: JSON.stringify(s.missingMustHaves),
         weak: JSON.stringify(s.weakSpots),
@@ -267,6 +273,8 @@ export const screens = {
       jobId: r.job_id as string,
       overall: r.overall as number,
       verdict: r.verdict as Screen["verdict"],
+      variantId: (r.variant_id as string | null) ?? null,
+      variantVersion: (r.variant_version as number | null) ?? null,
       categories: JSON.parse(r.categories as string),
       missingMustHaves: JSON.parse(r.missing_must_haves as string),
       weakSpots: JSON.parse(r.weak_spots as string),

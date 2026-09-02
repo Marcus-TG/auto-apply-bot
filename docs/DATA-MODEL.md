@@ -31,7 +31,9 @@ move to Postgres. Schema in `src/store/schema.sql`.
 - **refinements** — hire-odds pass per queued job: `odds`, `edge`, `degree_gated`,
   `competition`.
 - **screens** — employer-side screen of the tailored resume: `overall`, `verdict`
-  (`pass|warn`), category JSON, `missing_must_haves`, `keyword_coverage`. Advisory.
+  (`pass|warn`), category JSON, `missing_must_haves`, `keyword_coverage`, plus
+  `variant_id`/`variant_version` (which variant, at which version, produced the
+  screened page; null on rows from before versioning). Advisory.
 - **comp_research** — comp evidence per queued job: `stated` / `market` JSON,
   `reliability`, annualized `range_low/high`, `vs_floor`, and the
   `expectation_answer` to give on a form.

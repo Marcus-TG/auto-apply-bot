@@ -33,6 +33,9 @@ export type Experience = z.infer<typeof Experience>;
 
 export const ResumeVariant = z.object({
   id: z.string(), // e.g. "growth-marketing", "product-marketing"
+  /** Bumped on every approved content change, so screens can record which
+   *  version of the variant they judged and scores stay comparable over time. */
+  version: z.number().int().min(1).default(1),
   label: z.string(),
   /** Which role types this variant targets — helps the selector shortlist. */
   targetRoles: z.array(z.string()),
@@ -53,6 +56,8 @@ export type ResumeVariant = z.infer<typeof ResumeVariant>;
 /** What the tailor produces: a concrete, ready-to-render resume for one job. */
 export const RenderedResume = z.object({
   variantId: z.string(),
+  /** Version of the variant this page was tailored from (1 for legacy files). */
+  variantVersion: z.number().int().min(1).default(1),
   summary: z.string(),
   skills: z.array(z.string()),
   experiences: z.array(

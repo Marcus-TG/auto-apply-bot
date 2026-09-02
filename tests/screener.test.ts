@@ -36,6 +36,7 @@ test("keywordCoverage matches on significant tokens, not exact phrases", () => {
 test("resumePageText flattens what a screener actually reads", () => {
   const text = resumePageText({
     variantId: "v",
+    variantVersion: 1,
     summary: "Automation builder.",
     skills: ["n8n", "TypeScript"],
     experiences: [

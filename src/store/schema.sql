@@ -90,6 +90,8 @@ CREATE TABLE IF NOT EXISTS screens (
   job_id            TEXT PRIMARY KEY REFERENCES jobs(id),
   overall           REAL NOT NULL,                 -- mean of category scores, computed in code
   verdict           TEXT NOT NULL,                 -- pass | warn (advisory, never blocks the gate)
+  variant_id        TEXT,                          -- which variant was screened (null on pre-versioning rows)
+  variant_version   INTEGER,                       -- that variant's version at screen time
   categories        TEXT NOT NULL,                 -- JSON array
   missing_must_haves TEXT NOT NULL,                -- JSON array
   weak_spots        TEXT NOT NULL,                 -- JSON array

@@ -71,6 +71,15 @@ What a `warn` does — and everything it does is fail-safe:
 - Annotates the approval card and the `/review` page so the human looks closer.
 - Demotes an `auto`-lane job to `review` (a flagged resume never auto-submits).
 
+Each screen records which variant produced the page and that variant's
+`version` (from `config/resume-variants/*.json`; bump it on any approved
+content change), so screen scores stay comparable per variant version over
+time — the raw material for judging whether a base variant is consistently
+weak. Fact grounding for any future redraft of variant content lives in
+`config/facts.md`: every new resume claim must be traceable to a fact line
+there, and its "Needs confirmation" section is unusable until the human
+confirms it.
+
 It never blocks the human gate, and a screener error just logs `screen_error`
 and lets the job proceed unscreened. Config: `screener.enabled` /
 `screener.floor` in `config/thresholds.json` (defaults `true` / `40`). The floor

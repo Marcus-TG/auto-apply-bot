@@ -45,4 +45,17 @@ export function db(): Db {
 export function initSchema(): void {
   const sql = readFileSync(resolve(import.meta.dirname, "schema.sql"), "utf8");
   db().exec(sql);
+  migrate();
+}
+
+/** Column additions to tables that predate them. Each is checked, so this is
+ *  idempotent and safe to run on every startup (schema.sql only covers fresh
+ *  databases — CREATE IF NOT EXISTS never alters an existing table). */
+function migrate(): void {
+  const addColumn = (table: string, column: string, ddl: string) => {
+    const cols = db().prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!cols.some((c) => c.name === column)) db().exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  };
+  addColumn("screens", "variant_id", "variant_id TEXT");
+  addColumn("screens", "variant_version", "variant_version INTEGER");
 }

@@ -145,6 +145,7 @@ ${job.description.slice(0, 5000)}`,
 
   return {
     variantId: variant.id,
+    variantVersion: variant.version,
     summary: scrubEngineerTitle(scrubDashes(plan.summary || variant.summary)),
     skills,
     experiences,

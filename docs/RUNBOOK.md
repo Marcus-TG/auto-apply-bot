@@ -10,6 +10,10 @@ cp config/profile.example.json config/profile.json   # then fill in your real de
 cp config/sources.example.json config/sources.json   # then set your company board tokens
 cp config/thresholds.example.json config/thresholds.json  # score floors & rubric weights
 # add your real resume variants under config/resume-variants/*.json
+#   each carries a "version" — bump it on any approved content change so
+#   screen scores in the DB stay attributable to the version they judged
+# maintain config/facts.md — the single source of truth about the candidate;
+#   any new resume/letter claim must trace to a fact line there
 # add project write-ups under config/projects/*.md (see example-project.md)
 # add STAR stories under config/stories/*.md (see example-story.md) — used verbatim
 #   for behavioral form questions and interview prep, never rewritten

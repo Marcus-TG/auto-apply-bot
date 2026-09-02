@@ -164,6 +164,8 @@ ${pageText}`,
     jobId: job.id,
     overall,
     verdict: screenVerdict(overall, config.thresholds.screener.floor, coverage, score.matchedKeywords.length),
+    variantId: resume.variantId,
+    variantVersion: resume.variantVersion,
     categories: out.categories,
     missingMustHaves: out.missingMustHaves,
     weakSpots: out.weakSpots,
@@ -175,7 +177,13 @@ ${pageText}`,
   events.log({
     jobId: job.id,
     kind: "screened",
-    data: { overall, verdict: screen.verdict, keywordCoverage: screen.keywordCoverage },
+    data: {
+      overall,
+      verdict: screen.verdict,
+      keywordCoverage: screen.keywordCoverage,
+      variantId: screen.variantId,
+      variantVersion: screen.variantVersion,
+    },
   });
   return screen;
 }
