@@ -155,8 +155,6 @@ export const config = {
   ).sources,
 };
 
-export type AppConfig = typeof config;
-
 /** Sources that need credentials are skipped until those are configured. */
 export function sourceAllowed(kind: string): boolean {
   if (kind === "adzuna") return Boolean(config.env.adzunaAppId && config.env.adzunaAppKey);

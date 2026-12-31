@@ -138,7 +138,6 @@ async function main() {
       return;
     }
 
-    const clickedAt = Date.now();
     const submitSel =
       ats === "lever"
         ? LEVER_SUBMIT
